@@ -1,0 +1,64 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: foodrescue-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - foodrescue-net
+
+  backend:
+    build:
+      context: ./backend
+    container_name: foodrescue-backend
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    environment:
+      MONGODB_URL: mongodb://mongodb:27017/foodrescue
+      JWT_SECRET: ${JWT_SECRET:-change_me}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
+      CORS_ORIGINS: http://localhost:3000
+    ports:
+      - "8000:8000"
+    networks:
+      - foodrescue-net
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # IMPORTANT: this must be a build ARG (not just a runtime `environment:`
+        # value below). Next.js evaluates next.config.js's rewrites() during
+        # `next build` and bakes the resulting destination into
+        # .next/routes-manifest.json, so the frontend->backend URL has to be
+        # known at image-build time, not just at container-start time.
+        BACKEND_INTERNAL_URL: http://backend:8000
+    container_name: foodrescue-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      # Kept too, for any server-side code that reads process.env directly
+      # at request time (rewrites() itself won't re-read this at runtime).
+      BACKEND_INTERNAL_URL: http://backend:8000
+    ports:
+      - "3000:3000"
+    networks:
+      - foodrescue-net
+
+networks:
+  foodrescue-net:
+    driver: bridge
+
+volumes:
+  mongodb_data:

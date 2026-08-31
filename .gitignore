@@ -5,3 +5,8 @@ node_modules/
 __pycache__/
 *.pyc
 .next/
+# Terraform
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/foodrescue-key.pem

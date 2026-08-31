@@ -1,0 +1,52 @@
+﻿---
+- name: Deploy FoodRescue
+  hosts: foodrescue
+  become: true
+
+  tasks:
+
+    - name: Update apt package list
+      apt:
+        update_cache: yes
+
+    - name: Install required packages
+      apt:
+        name:
+          - git
+          - docker.io
+          - docker-compose-plugin
+        state: present
+
+    - name: Enable Docker
+      systemd:
+        name: docker
+        enabled: yes
+        state: started
+
+    - name: Add ubuntu user to docker group
+      user:
+        name: ubuntu
+        groups: docker
+        append: yes
+
+    - name: Make sure FoodRescue directory exists
+      file:
+        path: /home/ubuntu/foodrescue
+        state: directory
+        owner: ubuntu
+        group: ubuntu
+        mode: '0755'
+
+    - name: Pull latest FoodRescue repository
+      git:
+        repo: "https://github.com/GargiGogulwar/foodrescue.git"
+        dest: /home/ubuntu/foodrescue
+        version: main
+        force: yes
+      become_user: ubuntu
+
+    - name: Start FoodRescue containers
+      command: docker compose up -d --build
+      args:
+        chdir: /home/ubuntu/foodrescue
+      become_user: ubuntu
